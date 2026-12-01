@@ -163,6 +163,7 @@ webhookSubscriptionRequest.EventType = "event_type";
 webhookSubscriptionRequest.Url = "callback_url";
 webhookSubscriptionRequest.Scope = "scope"; // till or company
 webhookSubscriptionRequest.ScopeReference = "reference"; // till number 
+webhookSubscriptionRequest.EnableDarajaPayload = false; // false = K2Connect payload; true = Daraja payload
 
 var results = await _kopokopoClient.CreateWebhookSubscriptionAsync(webhookSubscriptionRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.CreateWebHookSubscription);
 ```

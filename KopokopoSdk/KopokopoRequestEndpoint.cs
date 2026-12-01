@@ -40,7 +40,7 @@ namespace KopokopoSdk
         /// <summary>
         /// Create webhook subscription Request API Endpoint
         /// </summary>
-        public static string CreateWebHookSubscription { get; set; } = "api/v1/webhook_subscriptions";
+        public static string CreateWebHookSubscription { get; set; } = "api/v2/webhook_subscriptions";
 
         /// <summary>
         /// Receive payments from M-PESA users via STK Push
