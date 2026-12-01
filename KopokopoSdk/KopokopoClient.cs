@@ -4,8 +4,6 @@ using KopokopoSdk.Requests;
 using KopokopoSdk.Responses;
 using KopokopoSdk.Validators;
 using Microsoft.Extensions.DependencyInjection;
-using Polly;
-using Polly.Extensions.Http;
 using System;
 using System.IO;
 using System.Linq;
@@ -22,18 +20,9 @@ namespace KopokopoSdk
     public  class KopokopoClient : IKopokopoClient
     {
         private readonly HttpClient _client;
-        readonly Random jitterer = new Random();
 
         public KopokopoClient(Enums.Environment environment)
         {
-            var retryPolicy = HttpPolicyExtensions.HandleTransientHttpError()
-                .WaitAndRetryAsync(1, retryAttempt =>
-                {
-                    return TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)) + TimeSpan.FromMilliseconds(jitterer.Next(0, 100));
-                });
-
-            var noOpPolicy = Policy.NoOpAsync().AsAsyncPolicy<HttpResponseMessage>();
-
             var services = new ServiceCollection();
             services.AddHttpClient("KopokopoApiClient", client =>
             {
@@ -62,7 +51,7 @@ namespace KopokopoSdk
                 }
 
                 return handler;
-            }).AddPolicyHandler(request => request.Method.Equals(HttpMethod.Get) ? retryPolicy : noOpPolicy);
+            });
 
             var serviceProvider = services.BuildServiceProvider();
 
@@ -490,15 +479,18 @@ namespace KopokopoSdk
             T result = new();
             cancellationToken.ThrowIfCancellationRequested();
 
-            HttpResponseMessage response;
+            string requestUri;
             if (!string.IsNullOrWhiteSpace(id))
             {
-                response = await _client.GetAsync($"{kopokopoEndpoint}{id}", cancellationToken).ConfigureAwait(false);
+                requestUri = $"{kopokopoEndpoint}{id}";
             }
             else
             {
-                response = await _client.GetAsync($"{kopokopoEndpoint}", cancellationToken).ConfigureAwait(false);
+                requestUri = $"{kopokopoEndpoint}";
             }
+            var response = await SendWithTransientRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Get, requestUri),
+                cancellationToken).ConfigureAwait(false);
 
             if (response.IsSuccessStatusCode)
             {
@@ -544,9 +536,13 @@ namespace KopokopoSdk
             }
             T result = new();
             string json = JsonSerializer.Serialize(kopokopoDto);
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
             cancellationToken.ThrowIfCancellationRequested();
-            var response = await _client.PostAsync(kopokopoEndpoint, content, cancellationToken).ConfigureAwait(false);
+            var response = await SendWithTransientRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, kopokopoEndpoint)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                },
+                cancellationToken).ConfigureAwait(false);
 
             if (response.IsSuccessStatusCode)
             {
@@ -582,6 +578,54 @@ namespace KopokopoSdk
 #endif
             }
             return result;
+        }
+
+        private async Task<HttpResponseMessage> SendWithTransientRetryAsync(
+            Func<HttpRequestMessage> requestFactory,
+            CancellationToken cancellationToken)
+        {
+            const int maxAttempts = 3;
+            var delayMilliseconds = 500;
+
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                HttpResponseMessage response;
+                try
+                {
+                    using (var request = requestFactory())
+                    {
+                        response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                catch (HttpRequestException) when (attempt < maxAttempts)
+                {
+                    await Task.Delay(delayMilliseconds, cancellationToken).ConfigureAwait(false);
+                    delayMilliseconds *= 2;
+                    continue;
+                }
+
+                if (IsTransientStatus(response.StatusCode) && attempt < maxAttempts)
+                {
+                    response.Dispose();
+                    await Task.Delay(delayMilliseconds, cancellationToken).ConfigureAwait(false);
+                    delayMilliseconds *= 2;
+                    continue;
+                }
+
+                return response;
+            }
+
+            throw new InvalidOperationException("Transient retry attempts were exhausted.");
+        }
+
+        private static bool IsTransientStatus(HttpStatusCode statusCode)
+        {
+            return statusCode == HttpStatusCode.InternalServerError
+                || statusCode == HttpStatusCode.BadGateway
+                || statusCode == HttpStatusCode.ServiceUnavailable
+                || statusCode == HttpStatusCode.GatewayTimeout;
         }
     }
 }

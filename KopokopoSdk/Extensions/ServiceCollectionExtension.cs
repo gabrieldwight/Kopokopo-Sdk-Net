@@ -1,7 +1,5 @@
 ﻿using KopokopoSdk.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using Polly;
-using Polly.Extensions.Http;
 using System;
 using System.Net;
 using System.Net.Http;
@@ -17,16 +15,6 @@ namespace KopokopoSdk.Extensions
         /// <param name="services"></param>
         public static void AddKopokopoService(this IServiceCollection services, Enums.Environment environment)
         {
-            Random jitterer = new Random();
-
-            var retryPolicy = HttpPolicyExtensions.HandleTransientHttpError()
-                .WaitAndRetryAsync(1, retryAttempt =>
-                {
-                    return TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)) + TimeSpan.FromMilliseconds(jitterer.Next(0, 100));
-                });
-
-            var noOpPolicy = Policy.NoOpAsync().AsAsyncPolicy<HttpResponseMessage>();
-
             services.AddHttpClient<IKopokopoClient, KopokopoClient>(options =>
             {
                 switch (environment)
@@ -54,7 +42,7 @@ namespace KopokopoSdk.Extensions
                 }
 
                 return handler;
-            }).AddPolicyHandler(request => request.Method.Equals(HttpMethod.Get) ? retryPolicy : noOpPolicy);
+            });
         }
 
         /// <summary>
@@ -64,16 +52,6 @@ namespace KopokopoSdk.Extensions
         /// <param name="services"></param>
         public static void AddKopokopoService<THandler>(this IServiceCollection services, Enums.Environment environment) where THandler : HttpMessageHandler
         {
-            Random jitterer = new Random();
-
-            var retryPolicy = HttpPolicyExtensions.HandleTransientHttpError()
-                .WaitAndRetryAsync(1, retryAttempt =>
-                {
-                    return TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)) + TimeSpan.FromMilliseconds(jitterer.Next(0, 100));
-                });
-
-            var noOpPolicy = Policy.NoOpAsync().AsAsyncPolicy<HttpResponseMessage>();
-
             services.AddHttpClient<IKopokopoClient, KopokopoClient>(options =>
             {
                 switch (environment)
@@ -93,8 +71,7 @@ namespace KopokopoSdk.Extensions
                 }
             })
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan)
-                .ConfigurePrimaryHttpMessageHandler<THandler>()
-                .AddPolicyHandler(request => request.Method.Equals(HttpMethod.Get) ? retryPolicy : noOpPolicy);
+                .ConfigurePrimaryHttpMessageHandler<THandler>();
         }
     }
 
