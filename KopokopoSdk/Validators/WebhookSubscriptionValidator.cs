@@ -27,8 +27,10 @@ namespace KopokopoSdk.Validators
 
             RuleFor(x => x.ScopeReference)
                 .NotNull()
+                .When(x => x.Scope == SubscriptionScope.ScopeTill)
                 .WithMessage("{PropertyName} - Scope Reference is required.")
                 .NotEmpty()
+                .When(x => x.Scope == SubscriptionScope.ScopeTill)
                 .WithMessage("{PropertyName} - Scope Reference should not be empty.");
         }
     }

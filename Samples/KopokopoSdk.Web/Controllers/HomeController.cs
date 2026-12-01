@@ -45,9 +45,13 @@ namespace KopokopoSdk.Web.Controllers
                 new SelectListItem() { Text = "Buy Goods Transaction Received", Value = SubscriptionEventType.BuyGoodsTransactionReceived },
                 new SelectListItem() { Text = "Buy Goods Transaction Reversed",  Value = SubscriptionEventType.BuyGoodsTransactionReversed },
                 new SelectListItem() { Text = "B2B Transaction Received", Value = SubscriptionEventType.B2BTransactionReceived },
+                new SelectListItem() { Text = "B2B Transaction Reversed", Value = SubscriptionEventType.B2BTransactionReversed },
                 new SelectListItem() { Text = "M2M Transaction Received", Value = SubscriptionEventType.M2MTransactionReceived },
                 new SelectListItem() { Text = "Settlement Transfer Completed", Value = SubscriptionEventType.SettlementTransferCompleted },
-                new SelectListItem() { Text = "Customer Created", Value = SubscriptionEventType.CustomerCreated }
+                new SelectListItem() { Text = "Customer Created", Value = SubscriptionEventType.CustomerCreated },
+                new SelectListItem() { Text = "Card Transaction Received", Value = SubscriptionEventType.CardTransactionReceived },
+                new SelectListItem() { Text = "Card Transaction Voided", Value = SubscriptionEventType.CardTransactionVoided },
+                new SelectListItem() { Text = "Card Transaction Reversed", Value = SubscriptionEventType.CardTransactionReversed }
             };
 
             webSubcriptionViewModel.WebhookScope = new List<SelectListItem>()

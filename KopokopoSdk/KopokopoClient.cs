@@ -174,9 +174,9 @@ namespace KopokopoSdk
             var validator = new WebhookSubscriptionValidator();
             var results = validator.Validate(webhookSubscriptionRequest);
 
-            return (string)(!results.IsValid
+            return !results.IsValid
                 ? throw new KopokopoAPIException(HttpStatusCode.BadRequest, string.Join(Environment.NewLine, results.Errors.Select(x => x.ErrorMessage.ToString())))
-                : KopokopoPostRequestAsync<object>(webhookSubscriptionRequest, kopokopoRequestEndpoint, accessToken, cancellationToken).GetAwaiter().GetResult());
+                : CreateWebhookSubscriptionRequestAsync(webhookSubscriptionRequest, kopokopoRequestEndpoint, accessToken, cancellationToken).GetAwaiter().GetResult();
         }
 
         public async Task<string> CreateWebhookSubscriptionAsync(WebhookSubscriptionRequest webhookSubscriptionRequest, string accessToken, string kopokopoRequestEndpoint, CancellationToken cancellationToken = default)
@@ -184,9 +184,9 @@ namespace KopokopoSdk
             var validator = new WebhookSubscriptionValidator();
             var results = await validator.ValidateAsync(webhookSubscriptionRequest);
 
-            return (string)(!results.IsValid
+            return !results.IsValid
                 ? throw new KopokopoAPIException(HttpStatusCode.BadRequest, string.Join(Environment.NewLine, results.Errors.Select(x => x.ErrorMessage.ToString())))
-                : await KopokopoPostRequestAsync<object>(webhookSubscriptionRequest, kopokopoRequestEndpoint, accessToken, cancellationToken));
+                : await CreateWebhookSubscriptionRequestAsync(webhookSubscriptionRequest, kopokopoRequestEndpoint, accessToken, cancellationToken);
         }
 
         public KopokopoAccessTokenResponse GetOAuthToken(KopokopoApplicationAuthorizationRequest kopokopoApplicationAuthorizationRequest, string kopokopoRequestEndpoint, CancellationToken cancellationToken = default)
@@ -578,6 +578,49 @@ namespace KopokopoSdk
 #endif
             }
             return result;
+        }
+
+        private async Task<string> CreateWebhookSubscriptionRequestAsync(
+            WebhookSubscriptionRequest webhookSubscriptionRequest,
+            string kopokopoEndpoint,
+            string accessToken,
+            CancellationToken cancellationToken)
+        {
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            }
+
+            var json = JsonSerializer.Serialize(webhookSubscriptionRequest);
+            var response = await SendWithTransientRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, kopokopoEndpoint)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            if (response.IsSuccessStatusCode)
+            {
+                return response.Headers.Location?.ToString() ?? string.Empty;
+            }
+
+            var errorResponse = new KopokopoErrorResponse();
+#if NET5_0_OR_GREATER
+            using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken))
+            {
+                errorResponse = await JsonSerializer.DeserializeAsync<KopokopoErrorResponse>(stream, cancellationToken: cancellationToken);
+            }
+#endif
+#if NETSTANDARD2_0_OR_GREATER
+            using (var stream = await response.Content.ReadAsStreamAsync())
+            {
+                errorResponse = await JsonSerializer.DeserializeAsync<KopokopoErrorResponse>(stream, cancellationToken: cancellationToken);
+            }
+#endif
+            throw new KopokopoAPIException(
+                new HttpRequestException(errorResponse.ErrorMessage),
+                response.StatusCode,
+                errorResponse);
         }
 
         private async Task<HttpResponseMessage> SendWithTransientRetryAsync(

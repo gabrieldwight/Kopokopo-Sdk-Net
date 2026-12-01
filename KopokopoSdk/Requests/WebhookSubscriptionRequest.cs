@@ -27,5 +27,11 @@ namespace KopokopoSdk.Requests
         /// </summary>
         [JsonPropertyName("scope_reference")]
         public string ScopeReference { get; set; }
+
+        /// <summary>
+        /// When true, use the Daraja payload structure. When false, use the K2Connect payload structure.
+        /// </summary>
+        [JsonPropertyName("enable_daraja_payload")]
+        public bool EnableDarajaPayload { get; set; }
     }
 }

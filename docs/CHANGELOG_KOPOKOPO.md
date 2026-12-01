@@ -6,26 +6,31 @@
 
 ## Detected Status
 
-`SCAN_INCOMPLETE`
+`UPDATES_DETECTED`
 
-The official documentation portals could not be reached from the current automated session because interactive network approval was unavailable. No public-portal endpoint or schema changes are asserted, and this scan must not be represented as an API compatibility certification.
+The official API reference and developer guides were reachable. The audit found a webhook API version and payload mismatch that is corrected in this scan.
 
 ## Audit Diff
 
 | Endpoint / Area | Status | Field or Behavior Changes |
 |---|---|---|
-| `oauth/*` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local endpoint definitions remain unchanged |
-| `api/v1/webhook_subscriptions` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| `api/v1/incoming_payments` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| `api/v1/pay_recipients` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| `api/v1/payments` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| `api/v1/settlement_transfers` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| `api/v1/polling` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| `api/v1/transaction_sms_notifications` | `AUDIT_NOT_CONFIRMED` | Portal metadata unavailable; local models remain unchanged |
-| Transient HTTP handling | `IMPLEMENTED` | GET and POST requests now retry HTTP 500, 502, 503, and 504, plus `HttpRequestException`, using exponential backoff |
+| `oauth/*` | `MATCHED` | OAuth 2 client credentials and bearer authorization; existing request/response and token endpoints remain aligned |
+| `api/v2/webhook_subscriptions` | `MODIFIED_SCHEMA` | Endpoint corrected from `/api/v1/` to `/api/v2/`; added optional `enable_daraja_payload` field |
+| Webhook event types | `MODIFIED_SCHEMA` | Added `b2b_transaction_reversed`, `card_transaction_received`, `card_transaction_voided`, and `card_transaction_reversed` |
+| Webhook scope reference | `MODIFIED_SCHEMA` | `scope_reference` is required for `till` scope and optional for `company` scope |
+| Webhook success response | `MODIFIED_SCHEMA` | HTTP 201 returns the subscription URL in the `Location` header; SDK now returns that location |
+| `api/v1/incoming_payments` | `NO_LOCAL_DIFF` | Existing local endpoint and payload pattern unchanged from the documented API |
+| `api/v1/pay_recipients` | `NO_LOCAL_DIFF` | Existing local endpoint and payload pattern unchanged from the documented API |
+| `api/v1/payments` | `NO_LOCAL_DIFF` | Existing local endpoint and payload pattern unchanged from the documented API |
+| `api/v1/settlement_transfers` | `NO_LOCAL_DIFF` | Existing local endpoint and payload pattern unchanged from the documented API |
+| `api/v1/polling` | `NO_LOCAL_DIFF` | Existing local endpoint and payload pattern unchanged from the documented API |
+| `api/v1/transaction_sms_notifications` | `NO_LOCAL_DIFF` | Existing local endpoint and payload pattern unchanged from the documented API |
+| Transient HTTP handling | `IMPLEMENTED` | GET and POST requests retry HTTP 500, 502, 503, and 504, plus `HttpRequestException`, using exponential backoff |
 
 ## Changelog Updates
 
-- Added three-attempt transient retry handling in the SDK client and DI registration paths.
-- Retry delays are exponential and capped by the built-in three-attempt limit.
-- No official KopoKopo or K2 KopoKopo endpoint/version change could be verified during this run.
+- Updated webhook creation to the official `/api/v2/webhook_subscriptions` endpoint.
+- Added `EnableDarajaPayload` to `WebhookSubscriptionRequest` and updated event type constants.
+- Made `scope_reference` conditional on `till` scope.
+- Updated webhook creation to return the HTTP 201 `Location` header.
+- Retained three-attempt transient retry handling with exponential delays.
