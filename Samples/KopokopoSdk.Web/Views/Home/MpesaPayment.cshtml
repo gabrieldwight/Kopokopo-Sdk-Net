@@ -1,23 +1,20 @@
 ﻿@model StkPushViewModel
 
 @{
-    ViewData["Title"] = "Mpesa Push Stk Payment";
+    ViewData["Title"] = "Sandbox M-PESA STK payment";
 }
 
 <div class="col-md-12">
     <div class="card">
         <div class="header">
-            <h4 class="title">Create Mpesa push STK payment</h4>
+            <h4 class="title">Sandbox M-PESA STK payment</h4>
+            <p>Use test data only. No real money is moved and no PIN prompt is sent. Acceptance is not payment success.</p>
+            <p><a asp-action="MpesaPaymentStatus">Check an existing request</a></p>
         </div>
         <div class="content">
             <hr />
-            <form asp-action="MpesaPayment">
-                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                <div class="form-group">
-                    <label class="control-label">Payment Channel</label>
-                    <input asp-for="PaymentChannel" class="form-control"/>
-                    <span asp-validation-for="PaymentChannel" class="form-control"/>
-                </div>
+            <form asp-action="MpesaPayment" method="post">
+                <div asp-validation-summary="All" class="text-danger"></div>
                 <div class="form-group">
                     <label class="control-label">Till Number</label>
                     <input asp-for="TillNumber" class="form-control"/>
@@ -34,22 +31,27 @@
                     <span asp-validation-for="LastName" class="form-control"/>
                 </div>
                 <div class="form-group">
-                    <label class="control-label">Phone Number (Use format: 2547XXXXXXXX)</label>
-                    <input asp-for="PhoneNumber" placeholder="2547XXXXXXXX" class="form-control" />
+                    <label class="control-label">Test phone number (+254 followed by nine digits)</label>
+                    <input asp-for="PhoneNumber" placeholder="+254999999999" class="form-control" />
                     <span asp-validation-for="PhoneNumber" class="form-control" />
                 </div>
                 <div class="form-group">
-                    <label class="control-label">Amount</label>
+                    <label asp-for="Email">Test email (optional)</label>
+                    <input asp-for="Email" class="form-control" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label class="control-label">Amount (whole KES)</label>
                     <input asp-for="Amount" class="form-control"/>
                     <span asp-validation-for="Amount" class="form-control"/>
                 </div>
                 <div class="form-group">
-                    <label class="control-label">Callback Url</label>
+                    <label class="control-label">Public HTTPS callback URL</label>
                     <input asp-for="CallbackUrl" class="form-control"/>
                     <span asp-validation-for="CallbackUrl" class="form-control"/>
                 </div>
                 <div class="form-group">
-                    <input type="submit" value="Initiate Mpesa Payment" class="btn btn-primary" />
+                    <input type="submit" value="Initiate sandbox payment" class="btn btn-primary mt-2" />
                 </div>
             </form>
         </div>

@@ -1,0 +1,43 @@
+@model PaymentStatusViewModel
+@{
+    ViewData["Title"] = "Sandbox payment status";
+    var data = Model.Result?.Data;
+    var attributes = data?.Attributes;
+    var resource = attributes?.Event?.Resource;
+}
+<h1>Sandbox payment status</h1>
+<p>Enter the payment request ID returned at initiation. Status is retrieved on demand; an accepted request is not a successful payment.</p>
+@if (TempData["PaymentAccepted"] is string message)
+{
+    <div class="alert alert-info">@message</div>
+}
+<form asp-action="MpesaPaymentStatus" method="get">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <label asp-for="Id">Payment request ID</label>
+    <input asp-for="Id" class="form-control" />
+    <button type="submit" class="btn btn-primary mt-2">Check status</button>
+</form>
+@if (attributes != null)
+{
+    <dl class="mt-3">
+        <dt>Request ID</dt><dd>@data!.Id</dd>
+        <dt>Status</dt><dd>@attributes.Status</dd>
+        <dt>Initiated</dt><dd>@attributes.InitiationTime</dd>
+        @if (resource != null)
+        {
+            <dt>Transaction status</dt><dd>@resource.Status</dd>
+            <dt>Reference</dt><dd>@resource.Reference</dd>
+            <dt>Amount</dt><dd>@resource.Amount @resource.Currency</dd>
+            <dt>Till</dt><dd>@resource.TillNumber</dd>
+        }
+        @if (attributes.Event?.Errors != null)
+        {
+            <dt>Payment errors</dt><dd>@attributes.Event.Errors</dd>
+        }
+        @if (attributes.Event == null)
+        {
+            <dt>Result</dt><dd>Not yet available. Check again later.</dd>
+        }
+    </dl>
+}
+<p><a asp-action="MpesaPayment">Initiate another sandbox payment</a></p>
