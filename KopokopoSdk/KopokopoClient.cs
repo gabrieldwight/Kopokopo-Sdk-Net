@@ -5,6 +5,7 @@ using KopokopoSdk.Responses;
 using KopokopoSdk.Validators;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -196,7 +197,7 @@ namespace KopokopoSdk
 
             return !results.IsValid
                 ? throw new KopokopoAPIException(HttpStatusCode.BadRequest, string.Join(Environment.NewLine, results.Errors.Select(x => x.ErrorMessage.ToString())))
-                : KopokopoPostRequestAsync<KopokopoAccessTokenResponse>(kopokopoApplicationAuthorizationRequest, kopokopoRequestEndpoint, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+                : GetOAuthTokenRequestAsync(kopokopoApplicationAuthorizationRequest, kopokopoRequestEndpoint, cancellationToken).GetAwaiter().GetResult();
         }
 
         public async Task<KopokopoAccessTokenResponse> GetOAuthTokenAsync(KopokopoApplicationAuthorizationRequest kopokopoApplicationAuthorizationRequest, string kopokopoRequestEndpoint, CancellationToken cancellationToken = default)
@@ -206,7 +207,7 @@ namespace KopokopoSdk
 
             return !results.IsValid
                 ? throw new KopokopoAPIException(HttpStatusCode.BadRequest, string.Join(Environment.NewLine, results.Errors.Select(x => x.ErrorMessage.ToString())))
-                : await KopokopoPostRequestAsync<KopokopoAccessTokenResponse>(kopokopoApplicationAuthorizationRequest, kopokopoRequestEndpoint, cancellationToken: cancellationToken);
+                : await GetOAuthTokenRequestAsync(kopokopoApplicationAuthorizationRequest, kopokopoRequestEndpoint, cancellationToken);
         }
 
         public KopokopoTokenInformationResponse GetTokenInformation(string accessToken, string kopokopoRequestEndpoint, CancellationToken cancellationToken = default)
@@ -418,9 +419,9 @@ namespace KopokopoSdk
             var validator = new MpesaPaymentValidator();
             var results = validator.Validate(mpesaPaymentRequest);
 
-            return (string)(!results.IsValid
+            return !results.IsValid
                 ? throw new KopokopoAPIException(HttpStatusCode.BadRequest, string.Join(Environment.NewLine, results.Errors.Select(x => x.ErrorMessage.ToString())))
-                : KopokopoPostRequestAsync<object>(mpesaPaymentRequest, kopokopoRequestEndpoint, accessToken, cancellationToken).GetAwaiter().GetResult());
+                : ReceiveMpesaPaymentRequestAsync(mpesaPaymentRequest, kopokopoRequestEndpoint, accessToken, cancellationToken).GetAwaiter().GetResult();
         }
 
         public async Task<string> ReceiveMpesaPaymentAsync(MpesaPaymentRequest mpesaPaymentRequest, string accessToken, string kopokopoRequestEndpoint, CancellationToken cancellationToken = default)
@@ -428,9 +429,9 @@ namespace KopokopoSdk
             var validator = new MpesaPaymentValidator();
             var results = await validator.ValidateAsync(mpesaPaymentRequest);
 
-            return (string)(!results.IsValid
+            return !results.IsValid
                 ? throw new KopokopoAPIException(HttpStatusCode.BadRequest, string.Join(Environment.NewLine, results.Errors.Select(x => x.ErrorMessage.ToString())))
-                : await KopokopoPostRequestAsync<object>(mpesaPaymentRequest, kopokopoRequestEndpoint, accessToken, cancellationToken));
+                : await ReceiveMpesaPaymentRequestAsync(mpesaPaymentRequest, kopokopoRequestEndpoint, accessToken, cancellationToken);
         }
 
         public string RevokeOAuthToken(KopokopoAccessTokenRequest kopokopoAccessTokenRequest, string kopokopoRequestEndpoint, CancellationToken cancellationToken = default)
@@ -578,6 +579,85 @@ namespace KopokopoSdk
 #endif
             }
             return result;
+        }
+
+        private async Task<KopokopoAccessTokenResponse> GetOAuthTokenRequestAsync(
+            KopokopoApplicationAuthorizationRequest request,
+            string kopokopoEndpoint,
+            CancellationToken cancellationToken)
+        {
+            using (var response = await SendWithTransientRetryAsync(() =>
+            {
+                var message = new HttpRequestMessage(HttpMethod.Post, kopokopoEndpoint)
+                {
+                    Content = new FormUrlEncodedContent(new[]
+                    {
+                        new KeyValuePair<string, string>("client_id", request.ClientId),
+                        new KeyValuePair<string, string>("client_secret", request.ClientSecret),
+                        new KeyValuePair<string, string>("grant_type", request.GrantType)
+                    })
+                };
+                message.Headers.UserAgent.ParseAdd("KopokopoSdk/1.0");
+                return message;
+            }, cancellationToken).ConfigureAwait(false))
+            {
+#if NET5_0_OR_GREATER
+                using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+#else
+                using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+#endif
+                {
+                    if (response.IsSuccessStatusCode)
+                    {
+                        return await JsonSerializer.DeserializeAsync<KopokopoAccessTokenResponse>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    }
+
+                    var errorResponse = await JsonSerializer.DeserializeAsync<KopokopoErrorResponse>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    throw new KopokopoAPIException(new HttpRequestException(errorResponse.ErrorMessage), response.StatusCode, errorResponse);
+                }
+            }
+        }
+
+        private async Task<string> ReceiveMpesaPaymentRequestAsync(
+            MpesaPaymentRequest request,
+            string kopokopoEndpoint,
+            string accessToken,
+            CancellationToken cancellationToken)
+        {
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            }
+
+            var json = JsonSerializer.Serialize(request);
+            using (var response = await SendWithTransientRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, kopokopoEndpoint)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                }, cancellationToken).ConfigureAwait(false))
+            {
+                if (response.IsSuccessStatusCode)
+                {
+                    var location = response.Headers.Location?.ToString();
+                    return !string.IsNullOrWhiteSpace(location)
+                        ? location
+                        : throw new InvalidOperationException("The M-PESA payment response did not contain a Location header.");
+                }
+
+                KopokopoErrorResponse errorResponse;
+#if NET5_0_OR_GREATER
+                using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+#else
+                using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+#endif
+                {
+                    errorResponse = await JsonSerializer.DeserializeAsync<KopokopoErrorResponse>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
+                throw new KopokopoAPIException(
+                    new HttpRequestException(errorResponse.ErrorMessage),
+                    response.StatusCode,
+                    errorResponse);
+            }
         }
 
         private async Task<string> CreateWebhookSubscriptionRequestAsync(
