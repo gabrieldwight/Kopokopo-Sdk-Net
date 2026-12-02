@@ -201,6 +201,73 @@ mpesaPaymentRequest.Links.CallbackUrl = stkPushViewModel.CallbackUrl;
 var results = await _kopokopoClient.ReceiveMpesaPaymentAsync(mpesaPaymentRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.ReceiveMpesaPaymentsViaStk);
 ```
 
+## Other API requests
+
+The following examples use the request models provided by the SDK. Populate each request with the fields required by your integration before making the call.
+
+### OAuth token management
+```c#
+var results = await _kopokopoClient.RevokeOAuthTokenAsync(kopokopoAccessTokenRequest, KopokopoRequestEndpoint.RevokeOAuthToken);
+var tokenDetails = await _kopokopoClient.GetTokenInformationAsync(accessToken, KopokopoRequestEndpoint.TokenInformation);
+var tokenStatus = await _kopokopoClient.GetTokenIntrospectionAsync(kopokopoAccessTokenRequest, KopokopoRequestEndpoint.IntrospectOAuthToken);
+```
+
+### Query incoming payment status
+```c#
+var paymentStatusRequest = new MpesaPaymentStatusRequest { Id = "incoming_payment_id" };
+var results = await _kopokopoClient.QueryMpesaPaymentAsync(paymentStatusRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.QueryIncomingPaymentStatus);
+```
+
+### Add pay recipients
+Choose the request model that matches the recipient type.
+```c#
+var bankAccountResults = await _kopokopoClient.PayRecipientBankAccountAsync(payRecipientBankAccountRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.AddPayRecipient);
+var externalTillResults = await _kopokopoClient.PayRecipientExternalTillAsync(payRecipientExternalTillRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.AddPayRecipient);
+var mobileWalletResults = await _kopokopoClient.PayRecipientMobileWalletAsync(payRecipientMobileWalletRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.AddPayRecipient);
+var paybillResults = await _kopokopoClient.PayRecipientPaybillAsync(payRecipientPaybillRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.AddPayRecipient);
+```
+The corresponding request types are `PayRecipientBankAccountRequest`, `PayRecipientExternalTillRequest`, `PayRecipientMobileWalletRequest`, and `PayRecipientPaybillRequest`.
+
+### Create and query payments
+```c#
+var paymentResults = await _kopokopoClient.CreatePaymentAsync(createPaymentRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.CreatePayment);
+
+var paymentStatusRequest = new CreatePaymentStatusRequest { Id = "payment_id" };
+var paymentStatus = await _kopokopoClient.QueryPaymentStatusAsync(paymentStatusRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.QueryPaymentStatus);
+```
+
+### Create merchant accounts
+```c#
+var bankAccountResults = await _kopokopoClient.CreateMerchantBankAccountAsync(createMerchantBankAccountRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.CreateMerchantBankAccount);
+var mobileWalletResults = await _kopokopoClient.CreateMerchantMobileWalletAsync(createMerchantMobileWalletRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.CreateMerchantMobileWallet);
+```
+Use `CreateMerchantBankAccountRequest` and `CreateMerchantMobileWalletRequest`, respectively.
+
+### Settlement transfers
+```c#
+var blindTransferResults = await _kopokopoClient.CreateBlindTransferAsync(createBlindTransferRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.CreateBlindTransfer);
+var targetedTransferResults = await _kopokopoClient.CreateTargetedTransferAsync(createTargetedTransferRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.CreateTargetedTransfer);
+
+var transferStatusRequest = new SettlementTransferQueryRequest { Id = "transfer_id" };
+var transferStatus = await _kopokopoClient.QueryTransferStatusAsync(transferStatusRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.QueryTransferStatus);
+```
+
+### Polling transactions
+```c#
+var pollingResults = await _kopokopoClient.PollTransactionsAsync(pollingRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.Polling);
+
+var pollingStatusRequest = new PollTransactionStatusRequest { Id = "polling_id" };
+var pollingStatus = await _kopokopoClient.QueryPollTransactionStatusAsync(pollingStatusRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.QueryPollingStatus);
+```
+
+### Transaction SMS notifications
+```c#
+var notificationResults = await _kopokopoClient.TransactionSMSNotificationAsync(transactionSMSNotificationRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.TransactionSMSNotifications);
+
+var notificationStatusRequest = new TransactionSMSNotificationQueryStatusRequest { Id = "notification_id" };
+var notificationStatus = await _kopokopoClient.QueryTransactionSMSNotificationStatusAsync(notificationStatusRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.QueryTransactionSMSStatus);
+```
+
 ## Error handling
 KopokopoClient Throws ```KopokopoApiException``` whenever A 200 status code is not returned. It is your role as the developer to catch
 the exception and continue processing in your aplication. Snippet below shows how you can catch the KopokopoApiException.
