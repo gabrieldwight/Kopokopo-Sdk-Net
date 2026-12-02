@@ -15,8 +15,8 @@ namespace KopokopoSdk.Util
             else
             {
                 // Validating signature
-                var keyBytes = Encoding.ASCII.GetBytes(apiKey);
-                var payLoadDataBytes = Encoding.ASCII.GetBytes(requestBodyPayload);
+                var keyBytes = Encoding.UTF8.GetBytes(apiKey);
+                var payLoadDataBytes = Encoding.UTF8.GetBytes(requestBodyPayload);
 
                 using var hmac = new HMACSHA256(keyBytes);
                 var hmacBytes = hmac.ComputeHash(payLoadDataBytes);
