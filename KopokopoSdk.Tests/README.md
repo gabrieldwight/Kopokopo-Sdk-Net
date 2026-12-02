@@ -1,0 +1,7 @@
+# SDK contract tests
+
+Run from the repository root with `dotnet test KopokopoSdk.Tests\KopokopoSdk.Tests.csproj`, or run the project in Visual Studio Test Explorer. These xUnit tests use an in-memory HTTP handler and synthetic credentials; they do not contact Kopo Kopo or require secrets. They exercise the SDK's supported asynchronous operations, request validation, response handling, and webhook HMAC validation. They are not a substitute for testing with a verified sandbox account.
+
+Webhook signatures must be calculated over the exact UTF-8 request body, before parsing or reserializing JSON. The signature tests include a known HMAC-SHA256 vector, tampered messages, missing signatures, and a non-ASCII payload. See the [webhook validation guide](https://developers.kopokopo.com/guides/webhooks/validating-webhooks.html).
+
+The tests also expose existing SDK limitations: most string-returning POST methods use a generic JSON deserializer that does not return the `Location` header and cannot cast a JSON object or string to `string`; transaction SMS notification does not pass its supplied access token to the HTTP helper. Outbound contract and error-path tests for these methods do not establish that their success paths work against Kopo Kopo. The SDK's existing transient retry behavior can resend non-idempotent POSTs; take care to avoid duplicate financial requests. Reversals and payment links are not currently exposed by this SDK.
