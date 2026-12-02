@@ -20,7 +20,7 @@ A .NET Standard Kopokopo API Helper Library for .NET Developers.
 
 - [ ] Core functions
   - [x] Create Webhook subscription
-  - [ ] Validating webhook subscription
+	- [x] Validating webhook signatures
   - [x] Receive Mpesa Payment Via Stkpush
   - [x] Query incoming payments
   - [x] Pay Recipients
@@ -40,6 +40,10 @@ A .NET Standard Kopokopo API Helper Library for .NET Developers.
 ## Installation
 - PackageManager: ```PM> Install-Package KopokopoSdk```
 - DotNetCLI: ```> dotnet add package KopokopoSdk```
+
+## ASP.NET Core sandbox sample
+
+See [the sample instructions](Samples/KopokopoSdk.Web/README.md) for sandbox credentials, simulated STK payments, and payment status lookup.
 
 ## Setting yourself for successful kopokopo integration
 Before you proceed kindly aquaint yourself with Kopokopo Apis by going through the Docs in Kopokopo's developer portal if you like.
@@ -169,6 +173,7 @@ var results = await _kopokopoClient.CreateWebhookSubscriptionAsync(webhookSubscr
 ```
 
 ## Validating webhook
+Validate the exact UTF-8 request body as received, before parsing or reserializing JSON. The signature is an HMAC-SHA256 hex digest in the `X-KopoKopo-Signature` header; keep the API key secret. The example below assumes `RequestBody` contains the unmodified body.
 ```c#
 Request.Headers.TryGetValue("X-KopoKopo-Signature", out StringValues kopokopoSignature);
 
@@ -200,6 +205,8 @@ mpesaPaymentRequest.Links.CallbackUrl = stkPushViewModel.CallbackUrl;
 
 var results = await _kopokopoClient.ReceiveMpesaPaymentAsync(mpesaPaymentRequest, await RetrieveAccessToken(), KopokopoRequestEndpoint.ReceiveMpesaPaymentsViaStk);
 ```
+
+An accepted STK request returns the payment resource URL from the `Location` header, not confirmation of payment. Kopo Kopo's current guide uses `api/v2/incoming_payments` for creation and `api/v2/incoming_payments/` for status queries; pass these endpoints explicitly if using that API version. The SDK's transient retries can resend a payment POST, so check the payment status before retrying an uncertain request.
 
 ## Other API requests
 
